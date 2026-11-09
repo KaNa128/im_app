@@ -1,0 +1,32 @@
+name: im_app
+description: "类微信即时通信 App（Flutter 客户端 + WebSocket + 服务端 MySQL）"
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  cupertino_icons: ^2.0.0
+  flutter_riverpod: ^3.5.0
+  http: ^1.6.0
+  web_socket_channel: ^3.0.3
+  rive: ^0.14.11
+  intl: ^0.20.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  # Rive 动画目录 + 占位说明文件（用户放入 .riv 后无需再修改 pubspec）
+  assets:
+    - assets/rive/
+    - assets/rive/README_PLACE_RIV_HERE.md
