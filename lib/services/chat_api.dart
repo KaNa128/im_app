@@ -52,6 +52,12 @@ abstract class ChatApi {
   /// GET /api/groups
   Future<List<Conversation>> fetchGroups();
 
+  /// POST /api/groups：新建群聊。
+  Future<Conversation> createGroup({
+    required String title,
+    required List<String> memberIds,
+  });
+
   /// POST /api/conversations/private
   Future<Conversation> ensurePrivateConversation(String peerId);
 
@@ -138,8 +144,19 @@ class HttpChatApi implements ChatApi {
   }
 
   @override
-  Future<Conversation> ensurePrivateConversation(String peerId) async {
+  Future<Conversation> createGroup({
+    required String title,
+    required List<String> memberIds,
+  }) async {
     final data = await _client.post(
+      ApiEndpoints.groups,
+      body: {'title': title, 'memberIds': memberIds},
+    );
+    return Conversation.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  @override
+  Future<Conversation> ensurePrivateConversation(String peerId) async {    final data = await _client.post(
       ApiEndpoints.privateConversation,
       body: {'peerId': peerId},
     );

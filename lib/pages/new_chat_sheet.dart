@@ -6,6 +6,7 @@ import '../models/user.dart';
 import '../state/providers.dart';
 import '../theme/app_theme.dart';
 import '../widgets/message_bubble.dart';
+import 'create_group_page.dart';
 
 /// 底部弹层：选择好友或群聊，返回一个 [Conversation] 供页面进入聊天。
 Future<Conversation?> showNewChatSheet(BuildContext context) {
@@ -40,10 +41,7 @@ class _NewChatSheetState extends ConsumerState<_NewChatSheet> {
       repository.fetchContacts(),
       repository.fetchGroups(),
     ]);
-    return (
-      results[0] as List<User>,
-      results[1] as List<Conversation>,
-    );
+    return (results[0] as List<User>, results[1] as List<Conversation>);
   }
 
   Future<void> _openPrivateChat(User user) async {
@@ -58,88 +56,113 @@ class _NewChatSheetState extends ConsumerState<_NewChatSheet> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _opening = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('打开会话失败：$error')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('打开会话失败：$error')));
     }
+  }
+
+  Future<void> _openCreateGroup() async {
+    final conversation = await Navigator.of(context).push<Conversation>(
+      MaterialPageRoute<Conversation>(
+        builder: (_) => const CreateGroupPage(),
+      ),
+    );
+    if (conversation == null || !mounted) return;
+    Navigator.of(context).pop(conversation);
   }
 
   @override
   Widget build(BuildContext context) {
     final height = MediaQuery.of(context).size.height * 0.66;
-    return Container(
-      height: height,
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      child: DefaultTabController(
-        length: 2,
-        child: Column(
-          children: [
-            const SizedBox(height: 8),
-            Container(
-              width: 34,
-              height: 4,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE2E2E2),
-                borderRadius: BorderRadius.circular(2),
+    return Material(
+      color: Colors.white,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        height: height,
+        child: DefaultTabController(
+          length: 2,
+          child: Column(
+            children: [
+              const SizedBox(height: 8),
+              Container(
+                width: 34,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE2E2E2),
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
-            ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 10, 16, 0),
-              child: Row(
-                children: [
-                  Text(
-                    '发起聊天',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 8, 0),
+                child: Row(
+                  children: [
+                    const Text(
+                      '发起聊天',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
-                  ),
+                    const Spacer(),
+                    TextButton.icon(
+                      onPressed: _openCreateGroup,
+                      icon: const Icon(Icons.group_add_outlined, size: 16),
+                      label: const Text(
+                        '新建群聊',
+                        style: TextStyle(fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const TabBar(
+                labelColor: AppColors.primary,
+                unselectedLabelColor: AppColors.textSecondary,
+                indicatorColor: AppColors.primary,
+                labelStyle: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+                tabs: [
+                  Tab(text: '好友'),
+                  Tab(text: '群聊'),
                 ],
               ),
-            ),
-            const TabBar(
-              labelColor: AppColors.primary,
-              unselectedLabelColor: AppColors.textSecondary,
-              indicatorColor: AppColors.primary,
-              labelStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-              tabs: [Tab(text: '好友'), Tab(text: '群聊')],
-            ),
-            Expanded(
-              child: FutureBuilder<(List<User>, List<Conversation>)>(
-                future: _future,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState != ConnectionState.done) {
-                    return const Center(
-                      child: CircularProgressIndicator(strokeWidth: 2.4),
-                    );
-                  }
-                  if (snapshot.hasError) {
-                    return Center(
-                      child: Text(
-                        '加载失败：${snapshot.error}',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
+              Expanded(
+                child: FutureBuilder<(List<User>, List<Conversation>)>(
+                  future: _future,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState != ConnectionState.done) {
+                      return const Center(
+                        child: CircularProgressIndicator(strokeWidth: 2.4),
+                      );
+                    }
+                    if (snapshot.hasError) {
+                      return Center(
+                        child: Text(
+                          '加载失败：${snapshot.error}',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
-                      ),
+                      );
+                    }
+                    final contacts = snapshot.data?.$1 ?? const <User>[];
+                    final groups = snapshot.data?.$2 ?? const <Conversation>[];
+                    return TabBarView(
+                      children: [
+                        _buildContacts(contacts),
+                        _buildGroups(groups),
+                      ],
                     );
-                  }
-                  final contacts = snapshot.data?.$1 ?? const <User>[];
-                  final groups = snapshot.data?.$2 ?? const <Conversation>[];
-                  return TabBarView(
-                    children: [
-                      _buildContacts(contacts),
-                      _buildGroups(groups),
-                    ],
-                  );
-                },
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

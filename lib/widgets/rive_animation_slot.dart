@@ -6,33 +6,55 @@ import 'package:rive/rive.dart' as rive;
 /// Rive 动画控制句柄：由 [RiveAnimationSlot] 在加载成功后通过 `onReady` 回传，
 /// 外部用它按名称触发状态机输入。
 class RiveAnimationHandle {
-  RiveAnimationHandle(this._controller);
+  RiveAnimationHandle(this._controller, this._viewModel);
 
   final rive.RiveWidgetController _controller;
+
+  /// 新版 Rive 文件把输入放在 ViewModel（Data Binding）里时的绑定实例。
+  final rive.ViewModelInstance? _viewModel;
+
   bool _disposed = false;
 
   bool get isDisposed => _disposed;
 
-  /// 触发 Trigger 输入（一次性动画）。
+  /// 触发 Trigger（一次性动画）。
+  ///
+  /// 先按传统状态机输入查找；找不到再回落到 ViewModel 触发器，
+  /// 兼容 Rive 新版 Data Binding 导出的文件。
   void fireTrigger(String name) {
     if (_disposed) return;
     // rive 0.14 中 StateMachine 的 SM 输入 API 标记为 deprecated（仍可用）。
     // ignore: deprecated_member_use
-    _controller.stateMachine.trigger(name)?.fire();
+    final input = _controller.stateMachine.trigger(name);
+    if (input != null) {
+      input.fire();
+      return;
+    }
+    _viewModel?.trigger(name)?.trigger();
   }
 
   /// 设置 Boolean 输入（例如 isEmpty）。
   void setBoolean(String name, bool value) {
     if (_disposed) return;
     // ignore: deprecated_member_use
-    _controller.stateMachine.boolean(name)?.value = value;
+    final input = _controller.stateMachine.boolean(name);
+    if (input != null) {
+      input.value = value;
+      return;
+    }
+    _viewModel?.boolean(name)?.value = value;
   }
 
   /// 设置 Number 输入（例如 progress）。
   void setNumber(String name, double value) {
     if (_disposed) return;
     // ignore: deprecated_member_use
-    _controller.stateMachine.number(name)?.value = value;
+    final input = _controller.stateMachine.number(name);
+    if (input != null) {
+      input.value = value;
+      return;
+    }
+    _viewModel?.number(name)?.value = value;
   }
 
   void _markDisposed() {
@@ -92,6 +114,7 @@ enum _SlotStatus { loading, ready, missing, failed }
 
 class _RiveAnimationSlotState extends State<RiveAnimationSlot> {
   _SlotStatus _status = _SlotStatus.loading;
+  String? _errorText;
   RiveAnimationHandle? _handle;
   rive.RiveWidgetController? _controller;
   rive.File? _file;
@@ -128,7 +151,18 @@ class _RiveAnimationSlotState extends State<RiveAnimationSlot> {
             : rive.StateMachineSelector.byName(widget.stateMachineName!),
       );
 
-      final handle = RiveAnimationHandle(controller);
+      // 新版 .riv 可能把输入放在 ViewModel 里：能绑定就绑定，
+      // 没有 ViewModel 的文件会抛异常，忽略即可（继续用 SM 输入）。
+      rive.ViewModelInstance? viewModel;
+      try {
+        viewModel = controller.dataBind(const rive.AutoBind());
+      } catch (error) {
+        if (kDebugMode) {
+          debugPrint('[RiveAnimationSlot] ${widget.assetPath} 无 ViewModel：$error');
+        }
+      }
+
+      final handle = RiveAnimationHandle(controller, viewModel);
       for (final entry in widget.initialBooleans.entries) {
         handle.setBoolean(entry.key, entry.value);
       }
@@ -144,7 +178,14 @@ class _RiveAnimationSlotState extends State<RiveAnimationSlot> {
         return;
       }
       setState(() => _status = _SlotStatus.ready);
-      widget.onReady?.call(handle);
+      // onReady 属于外部回调，不能让它抛异常把已成功的加载标记为失败。
+      try {
+        widget.onReady?.call(handle);
+      } catch (error) {
+        if (kDebugMode) {
+          debugPrint('[RiveAnimationSlot] ${widget.assetPath} onReady 异常：$error');
+        }
+      }
     } on FlutterError {
       // 资源不在 bundle 中（用户尚未放入 .riv）。
       _setStatus(_SlotStatus.missing, '资源不存在');
@@ -156,7 +197,10 @@ class _RiveAnimationSlotState extends State<RiveAnimationSlot> {
 
   void _setStatus(_SlotStatus status, [String? error]) {
     if (!mounted) return;
-    setState(() => _status = status);
+    setState(() {
+      _status = status;
+      _errorText = error;
+    });
     if (kDebugMode && error != null) {
       debugPrint('[RiveAnimationSlot] ${widget.assetPath} → $error');
     }
@@ -239,13 +283,12 @@ class _RiveAnimationSlotState extends State<RiveAnimationSlot> {
                   Text(
                     isMissing
                         ? 'Rive 动画占位：请将 ${widget.placeholderLabel} 放入 assets/rive/'
-                        : 'Rive 动画占位：${widget.placeholderLabel}',
+                        : 'Rive 动画占位：${widget.placeholderLabel}'
+                            '${_errorText == null ? '' : '\n$_errorText'}',
                     textAlign: TextAlign.center,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 9,
-                      height: 1.25,
+                      fontSize: 11,
+                      height: 1.3,
                       color: Color(0xFF8A8A8A),
                     ),
                   ),

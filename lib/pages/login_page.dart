@@ -2,13 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/app_config.dart';
-import '../config/rive_assets.dart';
 import '../state/auth_controller.dart';
 import '../theme/app_theme.dart';
-import '../widgets/rive_animation_slot.dart';
 import 'chat_list_page.dart';
 
-/// 登录页：表单校验、登录 loading、错误提示、Rive 登录反馈。
+/// 登录页：表单校验、登录 loading、错误提示。
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
 
@@ -25,7 +23,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     text: '123456',
   );
 
-  RiveAnimationHandle? _riveHandle;
   bool _obscurePassword = true;
   bool _navigating = false;
 
@@ -54,11 +51,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       return;
     }
 
-    // 预留位置：登录成功过渡动画（login_bot.riv / LoginMachine / login_success）
-    _riveHandle?.fireTrigger(RiveAssets.loginSuccessTrigger);
     setState(() => _navigating = true);
-    await Future<void>.delayed(const Duration(milliseconds: 700));
-    if (!mounted) return;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(builder: (_) => const ChatListPage()),
     );
@@ -135,18 +128,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         style: TextStyle(
                           fontSize: 12,
                           color: AppColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      // 预留位置：登录态反馈动画（login_bot.riv）
-                      Center(
-                        child: RiveAnimationSlot(
-                          assetPath: RiveAssets.loginBot,
-                          placeholderLabel: 'login_bot.riv',
-                          stateMachineName: RiveAssets.loginMachine,
-                          width: 120,
-                          height: 120,
-                          onReady: (handle) => _riveHandle = handle,
                         ),
                       ),
                       const SizedBox(height: 8),

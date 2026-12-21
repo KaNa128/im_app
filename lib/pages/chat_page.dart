@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../config/rive_assets.dart';
 import '../models/conversation.dart';
 import '../models/message.dart';
 import '../models/user.dart';
@@ -15,7 +14,7 @@ import '../utils/time_format.dart';
 import '../widgets/connection_banner.dart';
 import '../widgets/message_bubble.dart';
 import '../widgets/message_composer.dart';
-import '../widgets/rive_animation_slot.dart';
+import '../widgets/send_flight_overlay.dart';
 
 /// 聊天页：私聊 / 群聊复用（历史分页、乐观发送、失败重发、已读上报、Rive 发送微交互）。
 class ChatPage extends ConsumerStatefulWidget {
@@ -30,7 +29,9 @@ class ChatPage extends ConsumerStatefulWidget {
 class _ChatPageState extends ConsumerState<ChatPage> {
   late final ChatSession _session;
   final ScrollController _scrollController = ScrollController();
-  RiveAnimationHandle? _riveHandle;
+
+  /// 发送动画遮罩层（同一时刻只保留一个）。
+  OverlayEntry? _flightEntry;
 
   @override
   void initState() {
@@ -66,9 +67,24 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     }
   }
 
+  /// 点击发送后插入全屏遮罩层，全屏播放 `send_burst.riv`。
+  void _playSendAnimation() {
+    if (_flightEntry != null) return;
+    late final OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (_) => SendFlightOverlay(
+        onFinished: () {
+          entry.remove();
+          if (identical(_flightEntry, entry)) _flightEntry = null;
+        },
+      ),
+    );
+    _flightEntry = entry;
+    Overlay.of(context).insert(entry);
+  }
+
   Future<void> _send(String text) async {
-    // 预留位置：发送微交互（send_burst.riv / SendMachine / trigger: send）
-    _riveHandle?.fireTrigger(RiveAssets.sendTrigger);
+    _playSendAnimation();
     await _session.send(text);
     if (_scrollController.hasClients) {
       _scrollController.animateTo(
@@ -81,6 +97,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
   @override
   void dispose() {
+    _flightEntry?.remove();
+    _flightEntry = null;
     _session.removeListener(_onSessionChanged);
     _session.dispose();
     _scrollController.dispose();
@@ -121,7 +139,6 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           MessageComposer(
             enabled: status.isReady,
             onSend: _send,
-            onRiveReady: (handle) => _riveHandle = handle,
           ),
         ],
       ),

@@ -1,20 +1,16 @@
 import 'package:flutter/material.dart';
 
-import '../config/rive_assets.dart';
 import '../theme/app_theme.dart';
-import 'rive_animation_slot.dart';
 
 /// 聊天页底部输入栏：输入框 + Rive 发送微交互槽位 + 发送按钮。
 class MessageComposer extends StatefulWidget {
   const MessageComposer({
     super.key,
     required this.onSend,
-    required this.onRiveReady,
     this.enabled = true,
   });
 
   final ValueChanged<String> onSend;
-  final ValueChanged<RiveAnimationHandle> onRiveReady;
   final bool enabled;
 
   @override
@@ -100,17 +96,7 @@ class _MessageComposerState extends State<MessageComposer> {
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
-              // 预留位置：发送微交互（send_burst.riv）
-              RiveAnimationSlot(
-                assetPath: RiveAssets.sendBurst,
-                placeholderLabel: 'send_burst.riv',
-                stateMachineName: RiveAssets.sendMachine,
-                width: 44,
-                height: 44,
-                onReady: widget.onRiveReady,
-              ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               _SendButton(
                 enabled: widget.enabled && _hasText,
                 onTap: _submit,

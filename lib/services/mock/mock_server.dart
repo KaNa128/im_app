@@ -25,9 +25,13 @@ class MockServer {
   final Map<String, List<Message>> _history = {};
   final Map<String, List<User>> _members = {};
 
+  /// 被"清空会话列表"隐藏的会话 id：只从列表隐藏，聊天记录与群聊本身保留。
+  final Set<String> _hiddenConversationIds = {};
+
   final Random _random = Random();
   int _messageSeq = 0;
   int _replySeq = 0;
+  int _groupSeq = 0;
 
   static const List<String> _replyPool = [
     '收到，我看一下～',
@@ -59,7 +63,9 @@ class MockServer {
   // ---------------------------------------------------------------- 会话
 
   List<Conversation> conversations() {
-    final list = _conversations.values.toList();
+    final list = _conversations.values
+        .where((item) => !_hiddenConversationIds.contains(item.id))
+        .toList();
     list.sort((a, b) {
       if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
       return b.lastMessageTime.compareTo(a.lastMessageTime);
@@ -68,6 +74,41 @@ class MockServer {
   }
 
   Conversation? conversationById(String id) => _conversations[id];
+
+  /// 调试用：清空"会话列表"的显示，但保留聊天记录与群聊本身。
+  /// 重新打开好友/群聊，或收到新消息时，该会话会回到列表。
+  void clearConversationList() {
+    _hiddenConversationIds.addAll(_conversations.keys);
+  }
+
+  /// 新建群聊：创建会话、写入成员并返回会话。
+  Conversation createGroup({
+    required String title,
+    required List<String> memberIds,
+  }) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final id = 'g_new_${now}_${_groupSeq++}';
+    final members = <User>[
+      for (final memberId in memberIds)
+        contacts.firstWhere(
+          (user) => user.id == memberId,
+          orElse: () => User(id: memberId, name: '好友'),
+        ),
+    ];
+    _members[id] = members;
+    _history[id] = [];
+    _hiddenConversationIds.remove(id);
+    final conversation = Conversation(
+      id: id,
+      type: ConversationType.group,
+      title: title,
+      memberCount: members.length + 1, // 含自己
+      lastMessage: '',
+      lastMessageTime: now,
+    );
+    _conversations[id] = conversation;
+    return conversation;
+  }
 
   List<User> contactsList() => List.unmodifiable(contacts);
 
@@ -81,7 +122,10 @@ class MockServer {
     );
     final id = 'pv_$peerId';
     final existing = _conversations[id];
-    if (existing != null) return existing;
+    if (existing != null) {
+      _hiddenConversationIds.remove(id);
+      return existing;
+    }
     final conversation = Conversation(
       id: id,
       type: ConversationType.private,
@@ -97,6 +141,8 @@ class MockServer {
   }
 
   MessagePage messages(String conversationId, int? before, int limit) {
+    // 打开会话即恢复它在列表中的显示（清空后重新进入的场景）。
+    _hiddenConversationIds.remove(conversationId);
     final all = _history[conversationId] ?? const <Message>[];
     final filtered = before == null
         ? all
@@ -161,6 +207,7 @@ class MockServer {
       isMine: true,
     );
     _history[conversationId]!.insert(0, message);
+    _hiddenConversationIds.remove(conversationId);
     _conversations[conversationId] = conversation.copyWith(
       lastMessage: content,
       lastMessageTime: now,
@@ -196,6 +243,7 @@ class MockServer {
       timestamp: now,
     );
     _history[conversationId]!.insert(0, message);
+    _hiddenConversationIds.remove(conversationId);
     _conversations[conversationId] = conversation.copyWith(
       lastMessage: content,
       lastMessageTime: now,

@@ -4,20 +4,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/app_config.dart';
 import '../models/ws_event.dart';
 import '../state/auth_controller.dart';
+import '../state/conversation_controller.dart';
 import '../state/providers.dart';
 import '../theme/app_theme.dart';
 import '../widgets/message_bubble.dart';
 import 'chat_page.dart';
 import 'login_page.dart';
 import 'new_chat_sheet.dart';
+import 'rive_preview_page.dart';
 
 /// 个人页：用户信息、好友/群聊入口、关于、退出登录。
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
 
-  Future<void> _openPicker(BuildContext context) async {
+  Future<void> _openPicker(BuildContext context, WidgetRef ref) async {
     final conversation = await showNewChatSheet(context);
     if (conversation == null || !context.mounted) return;
+    // 新建群聊或重新打开被清空的会话时，让它回到消息列表。
+    ref.read(conversationControllerProvider.notifier).upsert(conversation);
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ChatPage(conversation: conversation),
@@ -54,8 +58,44 @@ class ProfilePage extends ConsumerWidget {
     );
   }
 
-  void _showAbout(BuildContext context) {
-    showDialog<void>(
+  /// 演示调试：清空会话列表的显示（保留聊天记录与群聊），
+  /// 用于查看会话列表的空状态插画。
+  Future<void> _clearConversations(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('清空会话列表'),
+        content: const Text(
+          '只会清空消息页的会话列表显示，聊天记录与群聊都会保留。\n'
+          '重新打开好友或群聊，该会话会回到列表。确定继续吗？',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            child: const Text('清空'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    ref.read(mockServerProvider).clearConversationList();
+    await ref.read(conversationControllerProvider.notifier).load();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('已清空会话列表，聊天记录与群聊仍在')),
+    );
+  }
+
+  void _showAbout(BuildContext context) {    showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('关于${AppConfig.appName}'),
@@ -148,18 +188,29 @@ class ProfilePage extends ConsumerWidget {
               leading: const Icon(Icons.chat_bubble_outline, size: 20),
               title: const Text('发起聊天', style: TextStyle(fontSize: 15)),
               trailing: const Icon(Icons.chevron_right, size: 18),
-              onTap: () => _openPicker(context),
+              onTap: () => _openPicker(context, ref),
             ),
             const Divider(height: 0.6, indent: 52),
             ListTile(
               leading: const Icon(Icons.people_outline, size: 20),
               title: const Text('好友与群聊', style: TextStyle(fontSize: 15)),
               trailing: const Icon(Icons.chevron_right, size: 18),
-              onTap: () => _openPicker(context),
+              onTap: () => _openPicker(context, ref),
             ),
           ]),
           const SizedBox(height: 10),
           _group([
+            ListTile(
+              leading: const Icon(Icons.animation_outlined, size: 20),
+              title: const Text('Rive 动画预览', style: TextStyle(fontSize: 15)),
+              trailing: const Icon(Icons.chevron_right, size: 18),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const RivePreviewPage(),
+                ),
+              ),
+            ),
+            const Divider(height: 0.6, indent: 52),
             ListTile(
               leading: const Icon(Icons.info_outline, size: 20),
               title: const Text('关于', style: TextStyle(fontSize: 15)),
@@ -167,10 +218,35 @@ class ProfilePage extends ConsumerWidget {
               onTap: () => _showAbout(context),
             ),
           ]),
+          if (AppConfig.useMock) ...[
+            const SizedBox(height: 10),
+            _group([
+              ListTile(
+                leading: const Icon(
+                  Icons.cleaning_services_outlined,
+                  size: 20,
+                  color: AppColors.danger,
+                ),
+                title: const Text(
+                  '清空会话列表（调试）',
+                  style: TextStyle(fontSize: 15, color: AppColors.danger),
+                ),
+                subtitle: const Text(
+                  '只清列表显示，聊天记录与群聊保留',
+                  style: TextStyle(fontSize: 11),
+                ),
+                onTap: () => _clearConversations(context, ref),
+              ),
+            ]),
+          ],
           const SizedBox(height: 10),
           _group([
             ListTile(
-              leading: const Icon(Icons.logout, size: 20, color: AppColors.danger),
+              leading: const Icon(
+                Icons.logout,
+                size: 20,
+                color: AppColors.danger,
+              ),
               title: const Text(
                 '退出登录',
                 style: TextStyle(fontSize: 15, color: AppColors.danger),
@@ -182,7 +258,10 @@ class ProfilePage extends ConsumerWidget {
           Center(
             child: Text(
               '${AppConfig.appName} v1.0.0 · 课程期末项目',
-              style: const TextStyle(fontSize: 11, color: AppColors.textTertiary),
+              style: const TextStyle(
+                fontSize: 11,
+                color: AppColors.textTertiary,
+              ),
             ),
           ),
           const SizedBox(height: 20),
@@ -192,6 +271,9 @@ class ProfilePage extends ConsumerWidget {
   }
 
   Widget _group(List<Widget> children) {
-    return Container(color: Colors.white, child: Column(children: children));
+    return Material(
+      color: Colors.white,
+      child: Column(children: children),
+    );
   }
 }

@@ -17,7 +17,7 @@ class ApiEndpoints {
   /// GET 好友列表。
   static const String contacts = '/api/contacts';
 
-  /// GET 群聊列表。
+  /// GET 群聊列表；POST 新建群聊：body {"title": "...", "memberIds": [...]}
   static const String groups = '/api/groups';
 
   /// POST 创建/获取私聊会话：body {"peerId": "..."}

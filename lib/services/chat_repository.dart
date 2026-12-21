@@ -94,6 +94,11 @@ class ChatRepository {
 
   Future<List<Conversation>> fetchGroups() => api.fetchGroups();
 
+  Future<Conversation> createGroup({
+    required String title,
+    required List<String> memberIds,
+  }) => api.createGroup(title: title, memberIds: memberIds);
+
   Future<Conversation> ensurePrivateConversation(String peerId) =>
       api.ensurePrivateConversation(peerId);
 

@@ -1,9 +1,9 @@
 # 类微信即时通信 App — 设计方案（plan.md）
 
-> 状态：**已确认，进入执行**（设计已定稿；代码按第 6 节步骤实施）
+> 状态：**已确认并实施完成**（第 6 节 8 个步骤全部落地，双端运行验证通过）
 > 项目根目录：`e:\Flutter code\work`
 > 目标：课程期末考查。Flutter 客户端 + WebSocket 实时通信 + 服务端 MySQL 持久化。
-> 编制日期：2026-11-09
+> 编制日期：2026-11-09；最近同步：2026-12-21（补录新建群聊、全屏 Rive 覆盖层、清空语义）
 
 ---
 
@@ -96,7 +96,6 @@ e:\Flutter code\work\
 ├─ assets/
 │  └─ rive/
 │     ├─ README_PLACE_RIV_HERE.md        # 占位说明（用户放入 .riv 的唯一入口）
-│     ├─ login_bot.riv                   # ← 用户提供（当前不存在）
 │     ├─ send_burst.riv                  # ← 用户提供（当前不存在）
 │     └─ empty_state.riv                 # ← 用户提供（当前不存在）
 ├─ lib/
@@ -105,7 +104,7 @@ e:\Flutter code\work\
 │  ├─ config/
 │  │  ├─ app_config.dart                 # HTTP baseUrl / WS url / 超时 / 分页大小
 │  │  ├─ api_endpoints.dart              # 所有 HTTP 路径常量
-│  │  └─ rive_assets.dart                # 3 个 .riv 路径 + 状态机名 + 输入名常量
+│  │  └─ rive_assets.dart                # 2 个 .riv 路径 + 状态机名 + 输入名常量
 │  ├─ models/
 │  │  ├─ user.dart                       # User / Group
 │  │  ├─ conversation.dart               # Conversation + 未读/最后消息
@@ -129,10 +128,13 @@ e:\Flutter code\work\
 │  │  ├─ chat_list_page.dart             # ChatListPage（会话=好友+群聊）
 │  │  ├─ chat_page.dart                  # ChatPage（私聊/群聊复用）
 │  │  ├─ profile_page.dart               # ProfilePage
+│  │  ├─ create_group_page.dart          # 新建群聊（填群名 + 多选好友）
+│  │  ├─ rive_preview_page.dart          # Rive 动画预览页
 │  │  └─ new_chat_sheet.dart             # 好友/群列表选择器（底部弹层）
 │  ├─ widgets/
 │  │  ├─ message_bubble.dart             # MessageBubble
 │  │  ├─ rive_animation_slot.dart        # RiveAnimationSlot（核心预留组件）
+│  │  ├─ send_flight_overlay.dart        # 发送动画全屏遮罩层（OverlayEntry）
 │  │  ├─ conversation_tile.dart          # 会话行（头像/标题/最后消息/未读/时间）
 │  │  ├─ message_composer.dart           # 输入栏 + 发送按钮（含 Rive 槽位）
 │  │  ├─ search_field.dart               # 顶部搜索框（防抖）
@@ -156,7 +158,7 @@ e:\Flutter code\work\
 |---|---|---|---|
 | `lib/main.dart` | 入口 | 初始化绑定、`RiveNative.init()`（try/catch 容错）、`ProviderScope`、`runApp` | Rive 初始化失败不能阻塞启动 |
 | `lib/app.dart` | 根组件 | `MaterialApp`、主题、路由（login / chatList / chat / profile） | 未登录跳登录页；已登录进会话列表 |
-| `lib/pages/login_page.dart` | 页面 | 用户名/密码输入、表单校验、登录按钮 loading、错误提示、**Rive 槽位（登录态反馈）** | 登录成功 → 触发 Rive `login_success` → 跳转会话列表 |
+| `lib/pages/login_page.dart` | 页面 | 用户名/密码输入、表单校验、登录按钮 loading、错误提示 | 登录成功 → 直接跳转会话列表（不接 Rive 动画） |
 | `lib/pages/chat_list_page.dart` | 页面 | 会话列表（私聊 + 群聊混合）、未读角标、置顶排序、顶部搜索框、下拉刷新、**空状态 Rive** | 搜索 300ms 防抖；点击会话进入 ChatPage；右下角"发起聊天"打开 `new_chat_sheet` |
 | `lib/pages/chat_page.dart` | 页面 | **私聊/群聊复用**：历史消息倒序列表、上拉加载更早消息、时间分隔、发送栏、已读上报、**发送 Rive 微交互** | 私聊不显示发送者名字；群聊显示昵称+头像；断线时发送按钮禁用并提示 |
 | `lib/pages/profile_page.dart` | 页面 | 当前用户信息、好友/群聊入口、关于、退出登录 | 退出后清理 WS 连接与状态 |
@@ -252,7 +254,9 @@ e:\Flutter code\work\
 | 群列表 | GET | `/api/contacts/groups` | — | `items:[Group]` | 发起群聊用 |
 | 历史消息分页 | GET | `/api/messages` | `?conversationId=&before=<timestamp\|messageId>&limit=30` | `items:[Message], hasMore` | `before` 游标取当前最早一条的 `timestamp`/`id`；倒序返回，客户端反转渲染 |
 | 关键词搜索 | GET | `/api/messages/search` | `?keyword=&conversationId=&limit=30&offset=0` | `items:[SearchHit], total` | 服务端 `LIKE` 或全文索引；默认全局搜索 |
-| 建立私聊会话 | POST | `/api/conversations` | `peerUserId` | `conversationId, title` | 需确认后端是否已提供 |
+| 建立私聊会话 | POST | `/api/conversations/private` | `peerId` | `Conversation` | **已实现**（Mock 与 HttpChatApi 同签名） |
+| 新建群聊 | POST | `/api/groups` | `title, memberIds[]` | `Conversation` | **已实现**：服务端按成员创建群会话；Mock 直接写入内存并返回 |
+| 群聊列表 | GET | `/api/groups` | — | `items:[Conversation]` | **已实现**（与新建群聊同路径，按方法区分） |
 | 退出登录 | POST | `/api/auth/logout` | — | `{code:0}` | 可选，失败也本地登出 |
 | 健康检查 | GET | `/api/health` | — | `{status:"ok", serverTime}` | 开发期配置自检用 |
 
@@ -294,7 +298,7 @@ e:\Flutter code\work\
 
 ### 5.2 占位与容错策略（核心要求）
 
-1. **不生成 .riv**：本次只创建 `assets/rive/README_PLACE_RIV_HERE.md` 占位说明；三个 `.riv` 由你后续放入。
+1. **不生成 .riv**：本次只创建 `assets/rive/README_PLACE_RIV_HERE.md` 占位说明；两个 `.riv`（`send_burst.riv`、`empty_state.riv`）由你后续放入。
 2. **pubspec 预先声明**（放入 .riv 后**无需再改** pubspec）：
    ```yaml
    flutter:
@@ -305,7 +309,7 @@ e:\Flutter code\work\
 3. **`RiveAnimationSlot` 行为**：
    - 异步尝试加载 `File.asset(path)`；成功 → 构建 `RiveWidget`；
    - 文件不存在 / 解码失败 / 状态机名不存在 / `RiveNative.init` 失败 → 显示占位框：
-     `Rive 动画占位：请将 login_bot.riv 放入 assets/rive/`
+     `Rive 动画占位：请将 send_burst.riv 放入 assets/rive/`
    - 任何异常都被捕获，**不抛到 UI、不阻塞页面、不影响收发消息**；
    - 顶部可显示小字号提示（仅在 debug 模式），方便答辩说明"设计已预留"。
 4. **对外接口（组件契约）**：
@@ -313,8 +317,8 @@ e:\Flutter code\work\
    class RiveAnimationSlot extends StatefulWidget {
      const RiveAnimationSlot({
        super.key,
-       required this.riveAssetPath,        // 例：assets/rive/login_bot.riv
-       this.stateMachineName,              // 例：LoginMachine
+       required this.riveAssetPath,        // 例：assets/rive/send_burst.riv
+       this.stateMachineName,              // 例：SendMachine
        this.inputs = const {},             // 初始输入：trigger / boolean / number
        this.width,
        this.height,
@@ -327,8 +331,8 @@ e:\Flutter code\work\
    // 页面通过句柄驱动动画，无需关心 Rive 是否就绪
    class RiveAnimationHandle {
      bool get isReady;
-     void fireTrigger(String name);              // trigger: login_success / send
-     void setBoolean(String name, bool value);   // boolean: isEmpty
+     void fireTrigger(String name);              // trigger: send
+     void setBoolean(String name, bool value);   // boolean 输入（可选）
      void setNumber(String name, double value);  // number: progress（可选）
    }
    ```
@@ -338,44 +342,44 @@ e:\Flutter code\work\
    // RiveInputValue.trigger() / RiveInputValue.boolean(true) / RiveInputValue.number(0.6)
    ```
 
-### 5.3 三处接入点（在方案中明确的预留位置）
+### 5.3 两处接入点（在方案中明确的预留位置）
 
-| 页面 | 预留位置 | 调用方式 |
+| 页面 | 实际位置 | 调用方式 |
 |---|---|---|
-| 登录页 | 密码框与"登录"按钮之间的 120×120 区域；登录成功后替换为"成功过渡" | 初始：状态机 `LoginMachine` 待机；`onInit` 拿到句柄；登录成功 `fireTrigger('login_success')`；失败（可选）`fireTrigger('login_fail')` |
-| 聊天页 | 输入栏发送按钮**左侧** 36×36 槽位（或消息列表顶部 8px 高装饰条） | 点击发送且本地消息入列表后 `fireTrigger('send')`；收到新消息时（可选）复用同一文件 `fireTrigger('receive')` |
-| 会话列表页 | 空状态区域（无会话时 200×200）；非空时缩为 Header 右侧智能体头像 | `inputs: {'isEmpty': true}`，列表有数据时 `setBoolean('isEmpty', false)` |
+| 聊天页 | **全屏覆盖层**（`send_flight_overlay.dart` 经 `OverlayEntry` 插入，覆盖含 AppBar 的整个窗口） | 点击发送 → `_playSendAnimation()` → Rive 就绪后 `fireTrigger('send')`，450ms 后淡出移除 |
+| 会话列表页 | 空状态区域（无会话时 200×200） | `initialBooleans: {'isEmpty': true}`，空列表时由 Rive 内部循环播放 |
 
-> 三处均使用**同一可复用组件**，页面代码不出现任何 `rive` 包导入，便于后续替换/移除。
+> 两处均使用 `RiveAnimationSlot` 统一加载，页面代码不出现任何 `rive` 包导入，便于后续替换/移除。
+> 登录页不接入 Rive 动画（按用户要求移除 `login_bot.riv`）。
+> 发送动画的覆盖层方案是实施中按用户要求调整的结果：不再由 Flutter 控制飞机轨迹，而是遮罩 + `.riv` 自身全屏播放。
 
 ### 5.4 Rive 预留清单（严格按此表准备 .riv）
 
 | 预留位置 | 文件路径/组件 | 期望的 .riv 文件名 | 建议状态机名 | 建议输入 | 触发时机 |
 |---|---|---|---|---|---|
-| 登录页 | `lib/pages/login_page.dart` → `RiveAnimationSlot` | `login_bot.riv` | `LoginMachine` | `trigger: login_success`（可选 `trigger: login_fail`、`number: progress`） | 登录请求成功、跳转前 300–600ms 播放 |
-| 聊天页 | `lib/pages/chat_page.dart` / `message_composer.dart` → `RiveAnimationSlot` | `send_burst.riv` | `SendMachine` | `trigger: send`（可选 `trigger: receive`） | 点击发送并完成本地插入后；新消息到达时（可选） |
-| 列表页 | `lib/pages/chat_list_page.dart` → `empty_state` 区域 | `empty_state.riv` | `EmptyMachine` | `boolean: isEmpty` | 会话列表为空时置 true，有数据置 false（循环播放） |
+| 聊天页 | `lib/pages/chat_page.dart` / `message_composer.dart` → `RiveAnimationSlot` | `send_burst.riv`（已就绪） | `SendStateMachine`（实际） | `trigger: send`（ViewModel 触发器，经 AutoBind 驱动） | 点击发送并完成本地插入后 |
+| 列表页 | `lib/pages/chat_list_page.dart` → `empty_state` 区域 | `empty_state.riv`（已就绪） | `EmptyStateMachine`（实际） | `boolean: isEmpty` | 会话列表为空时置 `true`（循环播放） |
 
 ### 5.5 给用户的动画制作建议
 
-- **登录页（login_bot.riv）**：简单角色/图标，2 个状态：`idle`（轻微呼吸/眨眼，循环）与 `success`（点头/变绿/打出对勾，一次性）。状态机 `LoginMachine`，输入 `login_success`（Trigger）、可选 `login_fail`（Trigger）。尺寸 512×512，30fps，循环待机 + 一次性成功。
-- **聊天页（send_burst.riv）**：一次性的"发送脉冲/纸飞机飞出/气泡弹跳"，时长 300–500ms。状态机 `SendMachine`，输入 `send`（Trigger）；如需"消息到达"，加 `receive`（Trigger）。尺寸 128×128 或 256×256。
-- **列表页（empty_state.riv）**：空聊天插画（飘浮气泡/小猫/信封），循环 2–3s。状态机 `EmptyMachine`，输入 `isEmpty`（Boolean）。尺寸 400×400。
+- **聊天页（send_burst.riv）**：一次性的"纸飞机从右下飞向左上"，时长 300–500ms。状态机 `SendStateMachine`，触发器 `send`（ViewModel 提供）。画板建议 16:10 左右、元素铺满画板，全屏播放时才能看出运动轨迹。
+- **列表页（empty_state.riv）**：空聊天插画（飘浮气泡），状态机 `EmptyStateMachine`，输入 `isEmpty`（Boolean，置 true 后内部循环播放）。画板 400×400（组件显示 200×200）。
 - **导出设置**：在 Rive 编辑器导出时勾选 *Runtime*（.riv），确保状态机名称与输入名称**完全使用上表的英文名**（大小写敏感）；导出后直接放入 `assets/rive/`。
 - **许可**：若从社区下载，注意授权（用于课程演示通常可用，仍需保留署名/来源说明）。
 
 ### 5.6 接入后的替换流程（给用户的操作说明）
 
-1. 将三个文件放入 `assets/rive/`；
+1. 将两个文件放入 `assets/rive/`；
 2. 直接 `flutter pub get`；
 3. `flutter run`（无需修改 `pubspec.yaml`）；
 4. 若文件名/状态机名/输入名与上表不同，只需修改 `lib/config/rive_assets.dart` 中的常量，组件与页面无需改动。
 
 ---
 
-## 6. 分步执行计划（每步可独立验证）
+## 6. 分步执行计划（8 个步骤均已落地）
 
-> 每步结束都会运行 `flutter analyze`；涉及运行的步骤按当前可用设备（Android 模拟器 / Windows / Chrome）执行。
+> 每步结束都会运行 `flutter analyze`；涉及运行的步骤按当前可用设备（Android 模拟器 / Windows）执行。
+> **当前状态：步骤 1–8 全部完成，Windows 与 Android 双端运行验证通过，`flutter analyze` 零告警。**
 
 ### 步骤 1：工程初始化与依赖
 - `flutter create --org com.example --project-name im_app .`（平台：android, windows, web）
@@ -390,8 +394,8 @@ e:\Flutter code\work\
 
 ### 步骤 3：Rive 槽位组件（先于业务页面）
 - `lib/widgets/rive_animation_slot.dart` + `lib/config/rive_assets.dart` + README
-- 在临时预览页放置 3 个槽位（分别对应三条 .riv 路径）
-- **验证**：三个槽位均显示占位文字且无异常/无崩溃；`flutter run` 日志无 Rive 报错；放入任一 `.riv` 后刷新即正常渲染
+- 在临时预览页放置 2 个槽位（分别对应两条 .riv 路径）
+- **验证**：两个槽位均显示占位文字且无异常/无崩溃；`flutter run` 日志无 Rive 报错；放入任一 `.riv` 后刷新即正常渲染
 
 ### 步骤 4：HTTP 层 + 登录页
 - `http_client.dart`、`auth_service.dart`、`auth_controller.dart`、`login_page.dart`
@@ -418,7 +422,7 @@ e:\Flutter code\work\
 ### 步骤 8：个人页、打磨与验收自查
 - `profile_page.dart`、`new_chat_sheet.dart`；退出登录清理 WS/token
 - 按第 8 节评分点逐项自查；`flutter analyze` 零告警；录屏演示脚本
-- **验证**：五个页面均可进入且无崩溃；三个 Rive 槽位在"无 .riv"时全部优雅降级；所有接口地址只出现在 `lib/config/`
+- **验证**：五个页面均可进入且无崩溃；两个 Rive 槽位在"无 .riv"时全部优雅降级；所有接口地址只出现在 `lib/config/`
 
 ---
 
@@ -441,7 +445,7 @@ e:\Flutter code\work\
 
 ### 7.2 需要你确认的事项（逐项勾选）
 
-- [ ] **Rive**：确认由你准备 `login_bot.riv / send_burst.riv / empty_state.riv` 并按 5.4 的状态机名与输入名导出；Trae 只创建占位组件与说明文件。
+- [ ] **Rive**：确认由你准备 `send_burst.riv / empty_state.riv` 并按 5.4 的状态机名与输入名导出；Trae 只创建占位组件与说明文件。
 - [ ] **MySQL**：确认表结构与字段（尤其 4.4 中标注"待确认"的字段）由服务端提供；Trae 不建表、不直连数据库。
 - [ ] **后端**：确认是否已有 WebSocket + HTTP 服务；若无，本次只交付客户端 + 契约，联调前使用空数据/占位。
 - [ ] **地址**：确认服务端地址与端口（默认 `http://10.0.2.2:8080` / `ws://10.0.2.2:8080/ws` 是否符合你的环境）。
@@ -469,18 +473,24 @@ e:\Flutter code\work\
 
 | 评分点 | 落点 |
 |---|---|
-| 登录页 | `login_page.dart` + `/api/auth/login` + Rive 登录反馈 |
+| 登录页 | `login_page.dart` + `POST /api/login`（登录页不接 Rive 动画） |
 | 聊天页 | `chat_page.dart`（私聊/群聊复用）+ `message_bubble.dart` |
-| 个人页 | `profile_page.dart` |
+| 个人页 | `profile_page.dart`（含 Rive 预览入口、Mock 调试入口） |
 | 好友/群聊列表页 | `chat_list_page.dart` + `new_chat_sheet.dart` |
 | 私聊 + 群聊 | `chat.send` 的 `type` 字段 + 群聊气泡显示昵称/头像 |
+| 新建群聊 | `create_group_page.dart` + `POST /api/groups` |
 | 消息提示 | 未读角标、`connection_banner`、发送失败状态、搜索无结果提示 |
 | 聊天记录保存与搜索 | 服务端 MySQL 落库 + `GET /api/messages` 分页 + `/api/messages/search` |
-| 原创 Rive 动画交互 | `rive_animation_slot.dart` + 3 处预留（登录/发送/空状态） |
+| 原创 Rive 动画交互 | `send_flight_overlay.dart`（全屏遮罩）+ `rive_animation_slot.dart`（空状态） |
 | UI 样式与布局 | `app_theme.dart` 类微信配色与气泡布局 |
 
 ---
 
-## 9. 下一步
+## 9. 当前状态与后续
 
-请先审阅本文档，并回复第 7.2 节的确认项（可只回复"全部按默认"）。确认后我再进入执行阶段：按第 6 节步骤 1 开始创建工程与文件，**执行前不会修改任何代码**。
+- 第 6 节 8 个步骤已全部完成，客户端功能闭环可演示（详见《项目说明与四人分工》第四章「各功能演示方法」）。
+- 第 7.2 节的确认项已按“全部默认”执行：默认 Mock 模式、不做本地缓存、仅文本消息、全局搜索。
+- **剩余待办**：
+  1. 真实后端 + MySQL 建表，按 4.4 字段清单实现，然后以 `USE_MOCK=false` 联调；
+  2. 服务端需补齐 `POST /api/groups`（新建群聊）与 `GET /api/groups`（群列表）；
+  3. 若需跨重启保留演示数据，只能落在服务端或另议本地缓存方案（第 7.3 节）。

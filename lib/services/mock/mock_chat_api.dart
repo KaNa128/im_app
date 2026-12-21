@@ -56,6 +56,15 @@ class MockChatApi implements ChatApi {
   }
 
   @override
+  Future<Conversation> createGroup({
+    required String title,
+    required List<String> memberIds,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 260));
+    return _server.createGroup(title: title, memberIds: memberIds);
+  }
+
+  @override
   Future<Conversation> ensurePrivateConversation(String peerId) async {
     await Future<void>.delayed(const Duration(milliseconds: 100));
     return _server.ensurePrivate(peerId);
