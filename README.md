@@ -1,4 +1,4 @@
-# 微聊（im_app）
+# 雪下得那么认真（im_app）
 
 课程期末考查项目：Flutter 实现的类微信即时通信 App，覆盖 **Windows 桌面 + Android** 双端。
 

@@ -58,5 +58,5 @@ class AppConfig {
   static const Duration heartbeatInterval = Duration(seconds: 25);
 
   /// 应用名称。
-  static const String appName = '微聊';
+  static const String appName = '雪下得那么认真';
 }
