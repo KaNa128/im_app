@@ -2,7 +2,7 @@
 
 课程期末考查项目：Flutter 实现的类微信即时通信 App，覆盖 **Windows 桌面 + Android** 双端。
 
-实时通信走 `web_socket_channel`，查询走 HTTP，数据由服务端 MySQL 承载（客户端**不直连数据库、不建本地表**）。
+实时通信走 `web_socket_channel`，查询走 HTTP；正式部署时数据由服务端 MySQL 承载，当前演示版由内置 Mock 后端在内存中模拟（客户端**不直连数据库、不建本地表**）。
 默认启用内置 Mock 后端（`USE_MOCK=true`），无任何外部服务也能完整演示。
 
 ## 快速启动

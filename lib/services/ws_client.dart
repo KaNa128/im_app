@@ -144,7 +144,7 @@ class RealWsClient implements WsClient {
     _heartbeatTimer?.cancel();
     _heartbeatTimer = Timer.periodic(AppConfig.heartbeatInterval, (_) {
       if (_status != ConnectionStatus.connected) return;
-      // 两个心跳周期都没有 pong → 认为连接已死，主动重连。
+      // 连续 3 个心跳周期（25×3 = 75 秒）都没有 pong → 认为连接已死，主动重连。
       final silentFor = DateTime.now().difference(_lastPong);
       if (silentFor > AppConfig.heartbeatInterval * 3) {
         _handleDrop();
