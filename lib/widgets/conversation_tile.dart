@@ -21,7 +21,8 @@ class ConversationTile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Container(
-        color: Colors.white,
+        // 半透明白：壁纸透出来一点，同时保证文字可读。
+        color: Colors.white.withValues(alpha: 0.86),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
           children: [
@@ -36,7 +37,7 @@ class ConversationTile extends StatelessWidget {
                 if (conversation.unreadCount > 0)
                   Positioned(
                     top: -4,
-                    right: -6,
+                    left: -6,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 5,
@@ -85,7 +86,8 @@ class ConversationTile extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 16,
-                            fontWeight: FontWeight.w500,
+                            // 所有名字统一加粗，避免中英文混排时字重不一致。
+                            fontWeight: FontWeight.w700,
                             color: AppColors.textPrimary,
                           ),
                         ),

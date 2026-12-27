@@ -19,10 +19,25 @@ class AppColors {
   static const Color unreadBadge = Color(0xFFFA5151);
 }
 
+/// 可切换的聊天背景（图片壁纸，铺满整个 App）。
+enum AppBackgroundPreset {
+  heart('粉色心动', 'assets/backgrounds/bg_heart.jpg'),
+  mint('薄荷气泡', 'assets/backgrounds/bg_mint.jpg'),
+  dawn('暖阳云朵', 'assets/backgrounds/bg_dawn.jpg');
+
+  const AppBackgroundPreset(this.label, this.asset);
+
+  final String label;
+  final String asset;
+}
+
 class AppTheme {
   AppTheme._();
 
-  static ThemeData get light {
+  static ThemeData get light => lightFor(AppBackgroundPreset.heart);
+
+  /// 按所选背景主题生成主题（其余样式保持一致）。
+  static ThemeData lightFor(AppBackgroundPreset preset) {
     final colorScheme = ColorScheme.fromSeed(
       seedColor: AppColors.primary,
       brightness: Brightness.light,
@@ -35,10 +50,11 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: AppColors.background,
+      // 页面本身透明，由 AppBackground 铺壁纸。
+      scaffoldBackgroundColor: Colors.transparent,
       fontFamily: null,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.appBar,
+      appBarTheme: AppBarTheme(
+        backgroundColor: Colors.white.withValues(alpha: 0.86),
         foregroundColor: AppColors.textPrimary,
         elevation: 0.5,
         centerTitle: true,

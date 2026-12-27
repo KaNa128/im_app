@@ -15,6 +15,15 @@ class User {
   /// 无头像图片时用首个字符做圆形头像。
   String get initial => name.isEmpty ? '?' : name.charactersFirst;
 
+  User copyWith({String? name, bool? online, String? signature}) {
+    return User(
+      id: id,
+      name: name ?? this.name,
+      online: online ?? this.online,
+      signature: signature ?? this.signature,
+    );
+  }
+
   factory User.fromJson(Map<String, dynamic> json) {
     return User(
       id: json['id']?.toString() ?? '',

@@ -6,11 +6,14 @@ import '../config/rive_assets.dart';
 import '../models/conversation.dart';
 import '../models/search_hit.dart';
 import '../state/conversation_controller.dart';
+import '../state/notification_controller.dart';
 import '../state/providers.dart';
 import '../theme/app_theme.dart';
+import '../widgets/background_picker_dialog.dart';
 import '../widgets/connection_banner.dart';
 import '../widgets/conversation_tile.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/notification_bar.dart';
 import '../widgets/rive_animation_slot.dart';
 import '../widgets/search_field.dart';
 import '../widgets/search_result_panel.dart';
@@ -75,6 +78,28 @@ class _ChatListPageState extends ConsumerState<ChatListPage> {
     await _openConversation(conversation);
   }
 
+  /// 点击通知栏：清掉该会话的通知并进入聊天页。
+  void _openNotification(MessageNotification notification) {
+    ref
+        .read(notificationControllerProvider.notifier)
+        .dismissConversation(notification.conversationId);
+    final conversations = ref.read(conversationControllerProvider).conversations;
+    Conversation? target;
+    for (final conversation in conversations) {
+      if (conversation.id == notification.conversationId) {
+        target = conversation;
+        break;
+      }
+    }
+    target ??= Conversation(
+      id: notification.conversationId,
+      type: notification.type,
+      title: notification.title,
+      memberCount: notification.type == ConversationType.group ? 3 : 2,
+    );
+    _openConversation(target);
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(conversationControllerProvider);
@@ -85,6 +110,11 @@ class _ChatListPageState extends ConsumerState<ChatListPage> {
       appBar: AppBar(
         title: const Text(AppConfig.appName),
         actions: [
+          IconButton(
+            tooltip: '聊天背景',
+            icon: const Icon(Icons.palette_outlined),
+            onPressed: () => showBackgroundPicker(context),
+          ),
           IconButton(
             tooltip: '个人页',
             icon: const Icon(Icons.person_outline),
@@ -105,6 +135,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage> {
       ),
       body: Column(
         children: [
+          NotificationBar(onOpen: _openNotification),
           ConnectionBanner(status: status),
           SearchField(
             onChanged: (keyword) {

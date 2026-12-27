@@ -47,6 +47,7 @@ class MessageBubble extends StatelessWidget {
                       message.senderName,
                       style: const TextStyle(
                         fontSize: 12,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.textSecondary,
                       ),
                     ),

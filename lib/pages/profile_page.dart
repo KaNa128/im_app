@@ -5,11 +5,14 @@ import '../config/app_config.dart';
 import '../models/ws_event.dart';
 import '../state/auth_controller.dart';
 import '../state/conversation_controller.dart';
+import '../state/notification_controller.dart';
 import '../state/providers.dart';
 import '../theme/app_theme.dart';
+import '../widgets/background_picker_dialog.dart';
 import '../widgets/message_bubble.dart';
 import 'chat_page.dart';
 import 'login_page.dart';
+import 'manage_chats_page.dart';
 import 'new_chat_sheet.dart';
 import 'rive_preview_page.dart';
 
@@ -51,6 +54,8 @@ class ProfilePage extends ConsumerWidget {
     if (confirmed != true) return;
 
     await ref.read(authControllerProvider.notifier).logout();
+    // 通知栏属于上一个账号，退出时一并清掉。
+    ref.read(notificationControllerProvider.notifier).dismissAll();
     if (!context.mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(builder: (_) => const LoginPage()),
@@ -92,6 +97,58 @@ class ProfilePage extends ConsumerWidget {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('已清空会话列表，聊天记录与群聊仍在')),
+    );
+  }
+
+  /// 修改本人昵称：屏幕居中的输入弹窗。
+  Future<void> _editName(
+    BuildContext context,
+    WidgetRef ref,
+    String currentName,
+  ) async {
+    var draft = currentName;
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('修改名字'),
+        content: TextFormField(
+          initialValue: currentName,
+          autofocus: true,
+          maxLength: 16,
+          textInputAction: TextInputAction.done,
+          decoration: const InputDecoration(
+            hintText: '请输入新的昵称',
+            counterText: '',
+          ),
+          onChanged: (value) => draft = value,
+          onFieldSubmitted: (value) =>
+              Navigator.of(dialogContext).pop(value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(draft.trim()),
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+    if (name == null) return;
+    if (name.isEmpty) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('名字不能为空')),
+      );
+      return;
+    }
+    final ok = await ref.read(authControllerProvider.notifier).updateName(name);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(ok ? '名字已修改为「$name」' : '修改失败，请重试')),
     );
   }
 
@@ -185,6 +242,17 @@ class ProfilePage extends ConsumerWidget {
           const SizedBox(height: 10),
           _group([
             ListTile(
+              leading: const Icon(Icons.edit_outlined, size: 20),
+              title: const Text('修改名字', style: TextStyle(fontSize: 15)),
+              subtitle: Text(
+                '当前昵称：${user?.name ?? '未登录'}',
+                style: const TextStyle(fontSize: 11),
+              ),
+              trailing: const Icon(Icons.chevron_right, size: 18),
+              onTap: () => _editName(context, ref, user?.name ?? ''),
+            ),
+            const Divider(height: 0.6, indent: 52),
+            ListTile(
               leading: const Icon(Icons.chat_bubble_outline, size: 20),
               title: const Text('发起聊天', style: TextStyle(fontSize: 15)),
               trailing: const Icon(Icons.chevron_right, size: 18),
@@ -193,13 +261,35 @@ class ProfilePage extends ConsumerWidget {
             const Divider(height: 0.6, indent: 52),
             ListTile(
               leading: const Icon(Icons.people_outline, size: 20),
-              title: const Text('好友与群聊', style: TextStyle(fontSize: 15)),
+              title: const Text(
+                '好友与群聊管理',
+                style: TextStyle(fontSize: 15),
+              ),
+              subtitle: const Text(
+                '可删除好友或删除群聊',
+                style: TextStyle(fontSize: 11),
+              ),
               trailing: const Icon(Icons.chevron_right, size: 18),
-              onTap: () => _openPicker(context, ref),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const ManageChatsPage(),
+                ),
+              ),
             ),
           ]),
           const SizedBox(height: 10),
           _group([
+            ListTile(
+              leading: const Icon(Icons.palette_outlined, size: 20),
+              title: const Text('聊天背景', style: TextStyle(fontSize: 15)),
+              subtitle: const Text(
+                '三张壁纸任选，居中预览',
+                style: TextStyle(fontSize: 11),
+              ),
+              trailing: const Icon(Icons.chevron_right, size: 18),
+              onTap: () => showBackgroundPicker(context),
+            ),
+            const Divider(height: 0.6, indent: 52),
             ListTile(
               leading: const Icon(Icons.animation_outlined, size: 20),
               title: const Text('Rive 动画预览', style: TextStyle(fontSize: 15)),

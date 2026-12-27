@@ -37,12 +37,14 @@ class _SearchFieldState extends State<SearchField> {
     setState(() {});
     _timer?.cancel();
     _timer = Timer(widget.debounce, () {
+      // 中文输入法还在拼写（如 nihao）时先不搜，等汉字上屏后再搜。
+      if (_controller.value.composing.isValid) return;
       final keyword = value.trim();
       if (keyword.isEmpty) {
         widget.onChanged('');
         return;
       }
-      if (keyword.length < 2) return; // 避免单字刷接口
+      // 中文一个字也要能搜到，例如「好」。
       widget.onChanged(keyword);
     });
   }
@@ -57,7 +59,7 @@ class _SearchFieldState extends State<SearchField> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: AppColors.background,
+      color: Theme.of(context).scaffoldBackgroundColor,
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       child: SizedBox(
         height: 36,

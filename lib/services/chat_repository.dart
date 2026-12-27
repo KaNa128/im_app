@@ -113,6 +113,25 @@ class ChatRepository {
     );
   }
 
+  /// 修改本人昵称，并同步 Repository 内的用户信息。
+  Future<User> updateProfileName(String name) async {
+    final user = await api.updateProfileName(name);
+    me = user;
+    return user;
+  }
+
+  Future<void> deleteFriend(String peerId) => api.deleteFriend(peerId);
+
+  Future<void> deleteGroup(String conversationId) =>
+      api.deleteGroup(conversationId);
+
+  /// 收藏的好友 id。
+  Future<Set<String>> fetchFavoriteFriendIds() => api.fetchFavoriteFriendIds();
+
+  /// 切换好友收藏状态，返回切换后的状态。
+  Future<bool> toggleFavoriteFriend(String peerId) =>
+      api.toggleFavoriteFriend(peerId);
+
   // ---------------------------------------------------------------- 发送
 
   /// 发送文本消息，等待服务端 ack。

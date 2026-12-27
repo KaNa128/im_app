@@ -12,7 +12,8 @@ class MockChatApi implements ChatApi {
 
   @override
   void setToken(String? token) {
-    // Mock 模式不校验 token。
+    // Mock 模式不校验 token；退出登录时切回未登录状态（账号数据仍保留）。
+    if (token == null) _server.logout();
   }
 
   @override
@@ -73,5 +74,35 @@ class MockChatApi implements ChatApi {
   @override
   Future<void> markRead(String conversationId) async {
     _server.markRead(conversationId);
+  }
+
+  @override
+  Future<User> updateProfileName(String name) async {
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    return _server.updateMyName(name);
+  }
+
+  @override
+  Future<void> deleteFriend(String peerId) async {
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    _server.deleteFriend(peerId);
+  }
+
+  @override
+  Future<void> deleteGroup(String conversationId) async {
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    _server.deleteGroup(conversationId);
+  }
+
+  @override
+  Future<Set<String>> fetchFavoriteFriendIds() async {
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    return _server.favoriteFriendIds();
+  }
+
+  @override
+  Future<bool> toggleFavoriteFriend(String peerId) async {
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    return _server.toggleFavoriteFriend(peerId);
   }
 }

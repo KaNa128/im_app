@@ -65,7 +65,8 @@ class ConversationController extends Notifier<ConversationState> {
 
   Future<void> load({bool silent = false}) async {
     if (!silent) {
-      state = state.copyWith(loading: true, clearError: true);
+      // 非静默加载（首次进入 / 切换账号后）先清空列表，避免闪现上一个账号的数据。
+      state = const ConversationState();
     }
     try {
       final conversations = await _repository.fetchConversations();

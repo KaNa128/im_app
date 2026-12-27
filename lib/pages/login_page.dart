@@ -121,16 +121,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Flutter 即时通信 · 课程期末项目',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 20),
                       Form(
                         key: _formKey,
                         child: Column(
@@ -218,32 +209,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                               )
                             : const Text('登 录'),
                       ),
-                      const SizedBox(height: 14),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppConfig.useMock
-                                  ? const Color(0xFFE8F8EE)
-                                  : const Color(0xFFEAF2FF),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              AppConfig.useMock ? '演示模式（内置 Mock 后端）' : '已连接真实后端',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 12),
                       const Text(
                         '演示账号：demo ｜ 密码：123456\n（任意用户名 + 123456 也可登录）',
                         textAlign: TextAlign.center,

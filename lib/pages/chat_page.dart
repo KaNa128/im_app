@@ -120,7 +120,17 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Text(conversation.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(
+              conversation.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              // 名字统一加粗，与会话列表、群聊昵称保持一致。
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
             Text(
               subtitle,
               style: const TextStyle(

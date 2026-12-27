@@ -78,6 +78,19 @@ class AuthController extends Notifier<AuthState> {
     }
   }
 
+  /// 修改本人昵称，成功后同步到登录态。返回是否成功。
+  Future<bool> updateName(String name) async {
+    final value = name.trim();
+    if (value.isEmpty) return false;
+    try {
+      final user = await _repository.updateProfileName(value);
+      state = state.copyWith(user: user);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   void clearError() {
     if (state.error == null) return;
     state = state.copyWith(clearError: true);

@@ -53,9 +53,11 @@ class _MessageComposerState extends State<MessageComposer> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.appBar,
-        border: Border(top: BorderSide(color: AppColors.divider, width: 0.6)),
+      decoration: BoxDecoration(
+        color: Theme.of(context).appBarTheme.backgroundColor ?? AppColors.appBar,
+        border: const Border(
+          top: BorderSide(color: AppColors.divider, width: 0.6),
+        ),
       ),
       child: SafeArea(
         top: false,

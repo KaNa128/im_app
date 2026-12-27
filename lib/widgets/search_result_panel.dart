@@ -28,7 +28,7 @@ class SearchResultPanel extends StatelessWidget {
     if (hits.isEmpty) {
       return Center(
         child: Text(
-          '没有找到包含「$keyword」的聊天记录',
+          '没有找到与「$keyword」相关的名字或聊天记录',
           style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
         ),
       );

@@ -26,4 +26,21 @@ class ApiEndpoints {
   /// POST 标记会话已读：/api/conversations/{id}/read
   static String conversationRead(String conversationId) =>
       '/api/conversations/$conversationId/read';
+
+  /// POST 修改昵称：body {"name": "..."}
+  static const String profileName = '/api/profile/name';
+
+  /// POST 删除好友：/api/contacts/{peerId}/delete
+  static String contactDelete(String peerId) => '/api/contacts/$peerId/delete';
+
+  /// GET 收藏好友 id：/api/contacts/favorites
+  static const String favoriteContacts = '/api/contacts/favorites';
+
+  /// POST 切换好友收藏：/api/contacts/{peerId}/favorite
+  static String contactFavorite(String peerId) =>
+      '/api/contacts/$peerId/favorite';
+
+  /// POST 删除（退出）群聊：/api/groups/{id}/delete
+  static String groupDelete(String conversationId) =>
+      '/api/groups/$conversationId/delete';
 }

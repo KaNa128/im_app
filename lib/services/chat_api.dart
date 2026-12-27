@@ -63,6 +63,21 @@ abstract class ChatApi {
 
   /// POST /api/conversations/{id}/read
   Future<void> markRead(String conversationId);
+
+  /// POST /api/profile/name：修改本人昵称，返回更新后的用户。
+  Future<User> updateProfileName(String name);
+
+  /// POST /api/contacts/{peerId}/delete：删除好友（同时清空与 TA 的聊天记录）。
+  Future<void> deleteFriend(String peerId);
+
+  /// POST /api/groups/{id}/delete：删除（退出）群聊。
+  Future<void> deleteGroup(String conversationId);
+
+  /// GET /api/contacts/favorites：收藏的好友 id。
+  Future<Set<String>> fetchFavoriteFriendIds();
+
+  /// POST /api/contacts/{peerId}/favorite：切换收藏，返回切换后的状态。
+  Future<bool> toggleFavoriteFriend(String peerId);
 }
 
 /// 真实后端实现（服务端需按《接口契约表》返回 `{code, message, data}`）。
@@ -166,6 +181,49 @@ class HttpChatApi implements ChatApi {
   @override
   Future<void> markRead(String conversationId) async {
     await _client.post(ApiEndpoints.conversationRead(conversationId));
+  }
+
+  @override
+  Future<User> updateProfileName(String name) async {
+    final data = await _client.post(
+      ApiEndpoints.profileName,
+      body: {'name': name},
+    );
+    return User.fromJson((data as Map).cast<String, dynamic>());
+  }
+
+  @override
+  Future<void> deleteFriend(String peerId) async {
+    await _client.post(ApiEndpoints.contactDelete(peerId));
+  }
+
+  @override
+  Future<void> deleteGroup(String conversationId) async {
+    await _client.post(ApiEndpoints.groupDelete(conversationId));
+  }
+
+  @override
+  Future<Set<String>> fetchFavoriteFriendIds() async {
+    final data = await _client.get(ApiEndpoints.favoriteContacts);
+    if (data is List) {
+      return data.map((item) => item.toString()).toSet();
+    }
+    final map = (data as Map).cast<String, dynamic>();
+    return _listOfMap(map['items'])
+        .map((json) => json['id']?.toString() ?? '')
+        .where((id) => id.isNotEmpty)
+        .toSet();
+  }
+
+  @override
+  Future<bool> toggleFavoriteFriend(String peerId) async {
+    final data = await _client.post(
+      ApiEndpoints.contactFavorite(peerId),
+    );
+    if (data is Map && data['favorite'] is bool) {
+      return data['favorite'] as bool;
+    }
+    return true;
   }
 
   List<Map<String, dynamic>> _listOfMap(dynamic data) {
